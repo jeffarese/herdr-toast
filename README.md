@@ -32,13 +32,27 @@ One toast:
 - **Stale toasts close themselves**: once you look at the agent (done turns idle) or it goes
   back to work (you answered it somewhere else).
 
-Every other `notify()` keeps a plain style: an icon for its level (a check badge, a red stop
-sign, a warning triangle, an "i" speech bubble), the title, and up to two lines of body.
-Herdr's machine-login toast gets a key and keeps its **Copy** button. An agent whose program
-has no icon gets a robot. The six icons in `mods/agent-toast/icons/` are small 3D objects
-generated with OpenAI's `gpt-image-2.6-sunburst` at 1024 px on a transparent background, then
-trimmed and scaled to 136 px. The wash and the clock line of a plain toast use the icon's
-color; agent toasts use the theme's.
+Every other `notify()` keeps a plain style: a line glyph for its level (a check, a cross, an
+"!", an "i") on a small tile tinted with the level's color, the title, and up to two lines of
+body. Herdr's machine-login toast gets a key and keeps its **Copy** button. An agent whose
+program has no icon gets a terminal prompt. The glyphs are plain SVGs in
+`mods/agent-toast/glyphs/`, drawn with `currentColor`. The colors come from the theme's own
+palette (its ANSI green, yellow, red and blue, and its `blocked` and `done` colors), so a toast
+matches the theme it's shown in.
+
+## Sounds
+
+The mod ships two soft chimes in `mods/agent-toast/sounds/`, and the installer points Herdr's
+attention sounds at them (`sounds.done` and `sounds.blocked` in `settings.json`), unless you
+already chose your own:
+
+- **done**: two mallet notes rising a fifth (E5, B5), the second quieter. About a second.
+- **blocked**: three glassy notes (G5, E6, C6), a little louder and open-ended: it asks, it
+  doesn't alarm.
+
+Both are synthesized (sine partials with a soft attack, a short room and a low-pass), peak at
+-15 and -13 dBFS, and fade out. Play them in Settings > Alerts. To go back to Herdr's own,
+delete the two keys.
 
 ## The stack
 
@@ -47,10 +61,11 @@ by the same mod. Each notification Herdr opens hands its news to that panel and 
 
 <p align="center"><img src="docs/media/stack.png" width="400" alt="The stack up close: three toasts. Fix the flaky checkout test, Finished in 4m 12s in blue, shop, its last words and the line counting down under it. Rotate the API signing keys, Needs permission in red, api, Bash · ./scripts/rotate-keys.sh --env staging. Write the upgrade guide, Has a question in red, web, Should the guide cover upgrades from 2.2 too? At the bottom, 1 more and Clear all."></p>
 
-- **Rows fold in and out.** A new toast opens with a wash of its color that fades. A leaving one
+- **Rows fold in and out.** A new toast slides in from the side the panel is anchored to, with a
+  faint wash of its color that fades. A leaving one
   folds away and the rows around it slide. An agent's last words arrive a moment after the
   toast, and the row grows a line for them.
-- **A thin line under each toast runs out with its time**: 8 s for a finished turn, 6 s for
+- **A thin line under each toast's text runs out with its time**: 8 s for a finished turn, 6 s for
   plain news, 8 s for a warning, 10 s for an error, 15 s for the login hint. A `notify()` that
   gives its own `timeout` keeps it.
 - **Nothing leaves while the pointer is on the panel.** Every clock goes back to full and

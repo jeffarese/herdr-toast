@@ -49,6 +49,28 @@ def use(path):
     return True
 
 
+SOUNDS = {"done": f"mods/{MOD}/sounds/done.mp3", "blocked": f"mods/{MOD}/sounds/blocked.mp3"}
+
+
+def use_sounds():
+    """Point Herdr's attention sounds at the mod's, unless the person chose their own."""
+    path = APP_HOME / "settings.json"
+    try:
+        settings = json.loads(path.read_text())
+    except (OSError, ValueError):
+        return
+    sounds = settings.setdefault("sounds", {"enabled": True})
+    changed = [k for k, v in SOUNDS.items() if not sounds.get(k) or str(sounds[k]).startswith(f"mods/{MOD}/")]
+    if not any(sounds.get(k) != SOUNDS[k] for k in changed):
+        return
+    for k in changed:
+        sounds[k] = SOUNDS[k]
+    tmp = path.with_suffix(".json.tmp")
+    tmp.write_text(json.dumps(settings, indent=2) + "\n")
+    tmp.replace(path)
+    print("Herdr's done and blocked sounds are the mod's (Settings > Alerts plays them).")
+
+
 def install():
     if not shutil.which("herdr-app") or not (APP_HOME / "layouts").is_dir():
         sys.exit("Start Herdr once before installing.")
@@ -61,6 +83,7 @@ def install():
     shutil.rmtree(target, ignore_errors=True)
     staged.rename(target)
     print(f"Installed {target}")
+    use_sounds()
 
     layout = json.loads(app("status", timeout=15))["layout"]
     if layout in SHIPPED:

@@ -20,19 +20,27 @@ import { agentTarget, kindOf, statusWord, agentTitle, whereOf, previewOf, turnLe
 import { Stack, stack, SHOWN } from "./store.js";
 
 const ASSETS = "mods/agent-toast";
-// Plain notifications: a drawn icon per level (icons/*.png) and its color, for the wash
-// and the clock line. The colors are the icons' own, so they match in every theme.
+// Plain notifications: a line glyph per level (glyphs/*.svg) on a tile tinted with its
+// color. The colors come from the theme's own palette (its ANSI colors), so a toast
+// belongs to the theme it's shown in; the hex is the fallback for a theme without one.
 const LEVEL = {
-  error: { icon: "error", tone: "#f43f5e" },
-  warning: { icon: "warning", tone: "#f59e0b" },
-  success: { icon: "success", tone: "#22c55e" },
-  info: { icon: "info", tone: "#3b82f6" },
-  login: { icon: "login", tone: "#eab308" },
+  error: { glyph: "error", color: ["blocked", "ansi1"], fallback: "#e5484d" },
+  warning: { glyph: "warning", color: ["ansi3"], fallback: "#e5a00d" },
+  success: { glyph: "success", color: ["ansi2"], fallback: "#30a46c" },
+  info: { glyph: "info", color: ["ansi4", "accent"], fallback: "#3e7bfa" },
+  login: { glyph: "login", color: ["ansi3"], fallback: "#e5a00d" },
 };
-const levelOf = (toast) => (loginHint(toast.body) ? LEVEL.login : LEVEL[toast.level] ?? LEVEL.info);
+const HEX = /^#[0-9a-f]{6}$/i;
+function levelOf(toast, t) {
+  const level = loginHint(toast.body) ? LEVEL.login : LEVEL[toast.level] ?? LEVEL.info;
+  const tone = level.color.map((name) => t?.[name]).find((c) => HEX.test(c ?? "")) ?? level.fallback;
+  return { glyph: level.glyph, tone };
+}
 const BADGE = { done: { color: "done", glyph: "check" }, blocked: { color: "blocked", glyph: "alert" }, error: { color: "blocked", glyph: "x" } };
 
 const WIDTH = 380;
+const TILE = 30; // the icon tile at the start of a toast
+const SLIDE = 18; // a new toast slides in this far from the side it's anchored to
 const INSET = 5; // around each row's hover highlight
 const MORE = 28; // the "N more" bar
 const TICK = 200; // how often the clocks are read
@@ -40,11 +48,12 @@ const LINGER = 450; // the stack stays unfolded this long after the pointer leav
 const MOVE = { duration: 280, easing: "ease-out" };
 const FADE_IN = { duration: 240, delay: 60, easing: "ease-out" };
 const FADE_OUT = { duration: 160, easing: "ease-in" };
-const WASH = { duration: 1600, easing: "ease-out" };
+const WASH = { duration: 1100, easing: "ease-out" };
+const SETTLE = { response: 340, damping: 0.9 };
 const REWIND = { duration: 200, easing: "ease-out" };
 
 // A theme color (#rrggbb) at part strength: a tile behind a glyph, a wash, a clock line.
-const alpha = (c, aa, fallback) => (/^#[0-9a-f]{6}$/i.test(c ?? "") ? `${c}${aa}` : fallback);
+const alpha = (c, aa, fallback) => (HEX.test(c ?? "") ? `${c}${aa}` : fallback);
 
 function programIcon(p, size, color) {
   if (!p?.icon) return null;
@@ -208,6 +217,8 @@ export default class AgentToast extends View {
     const rows = list.map((toast) => this.row(t, toast, folded.has(toast.id)));
     const more = this.more(t, extra, active.length);
     const top = place?.edge === "top" || (place?.vertical && place.align === "start");
+    const side = place?.vertical ? (place.edge === "left" ? -1 : 1) : { start: -1, center: 0 }[place?.align] ?? 1;
+    this.slide = side * SLIDE;
 
     let started = false;
     for (const toast of list) if (toast.step === 0) { toast.step = 1; toast.entered = true; started = true; }
@@ -272,21 +283,24 @@ export default class AgentToast extends View {
       .opacity(shown ? 1 : 0)
       .transition("height", MOVE)
       .transition("opacity", shown ? FADE_IN : FADE_OUT)
-      .child(div().w(WIDTH).h(height).px(INSET).py(1).child(this.card(t, toast)));
+      .child(div().relative().w(WIDTH).h(height).px(INSET).py(1)
+        .left(toast.step === 0 && toast.rev === 0 ? this.slide ?? 0 : 0)
+        .spring("left", SETTLE)
+        .child(this.card(t, toast)));
   }
 
   // One notification: the whole card is the click target; × and Copy stop the click.
   card(t, toast) {
     const agent = toast.terminal ? agents().find((a) => a.address === toast.terminal) : null;
-    const tone = toast.terminal ? t[(BADGE[toast.kind] ?? BADGE.done).color] : levelOf(toast).tone;
+    const tone = toast.terminal ? t[(BADGE[toast.kind] ?? BADGE.done).color] : levelOf(toast, t).tone;
     return h_flex()
       .id(`toast-${toast.id}`)
       .relative()
       .size_full()
       .rounded(8)
-      .pl(9)
+      .pl(10)
       .pr(8)
-      .gap(11)
+      .gap(12)
       .items_center()
       .cursor_pointer()
       .hover((s) => s.bg(t.hover))
@@ -298,7 +312,7 @@ export default class AgentToast extends View {
       .on_click((_e, cx) => this.activate(toast, cx))
       // Fresh news: a wash of its color that fades out.
       .when(this.isStack, (el) => el.child(div().id(`wash-${toast.id}-${toast.rev}`).absolute().inset_0().rounded(8)
-        .bg(alpha(tone, "24", t.hover)).opacity(toast.step === 0 ? 1 : 0).transition("opacity", WASH)))
+        .bg(alpha(tone, "14", t.hover)).opacity(toast.step === 0 ? 1 : 0).transition("opacity", WASH)))
       .child(toast.terminal ? this.agentTile(t, toast, agent) : this.levelTile(t, toast))
       .child(toast.terminal ? this.agentText(t, toast, agent, tone) : this.plainText(t, toast))
       .when(this.isStack && toast.total != null, (el) => el.child(this.clock(t, toast, tone)));
@@ -307,48 +321,51 @@ export default class AgentToast extends View {
   // The time it has left, as a line that runs out. It runs natively: render only says
   // where it's going (empty, over what's left) or, while paused, back to full.
   clock(t, toast, tone) {
-    const full = (this.inSidebar ? this.dockWidth : WIDTH) - 2 * INSET - 22;
+    const start = 10 + TILE + 12; // under the text, not the icon
+    const full = (this.inSidebar ? this.dockWidth : WIDTH) - 2 * INSET - start - 10;
     const running = toast.step === 1 && !this.paused && !toast.leaving;
-    return div().absolute().left(11).bottom(0).w(full).h(2)
-      .child(div().id(`clock-${toast.id}-${toast.rev}`).h(2).rounded(1).bg(alpha(tone, "55", t.border))
+    return div().absolute().left(start).bottom(1).w(full).h(2).rounded(1).bg(alpha(tone, "10", "transparent"))
+      .child(div().id(`clock-${toast.id}-${toast.rev}`).h(2).rounded(1).bg(alpha(tone, "4d", t.border))
         .w(running ? 0 : full)
         .transition("width", running ? { duration: Math.max(1, Math.round(toast.left)), easing: "linear" } : REWIND));
   }
 
-  // The agent's icon on a tile (a drawn robot when its program has none), its news as a
-  // badge on the corner.
+  // The agent's icon on a tile (a terminal prompt when its program has none), its news as
+  // a badge on the corner.
   agentTile(t, toast, agent) {
     const badge = BADGE[toast.kind] ?? BADGE.done;
-    const icon = programIcon(agent?.program, 19, t.foreground);
+    const icon = programIcon(agent?.program, 17, t.foreground)
+      ?? svg(`${ASSETS}/glyphs/agent.svg`).size(15).flex_none().text_color(t.muted);
     return div()
       .relative()
       .flex_none()
-      .size(34)
-      .child(icon
-        ? h_flex().size(34).rounded(9).bg(t.raised).border(1).border_color(t.border).items_center().justify_center().child(icon)
-        : image(`${ASSETS}/icons/agent.png`).w(34).h(34))
+      .size(TILE)
+      .child(h_flex().size(TILE).rounded(8).bg(t.raised).border(1).border_color(t.border).items_center().justify_center().child(icon))
       .child(h_flex()
         .absolute()
         .right(-4)
         .bottom(-4)
-        .size(16)
+        .size(15)
         .rounded_full()
         .border(2)
         .border_color(t.popover)
         .bg(t[badge.color])
         .items_center()
         .justify_center()
-        .when(toast.kind === "blocked", (el) => el.loop("opacity", { from: 0.55, to: 1, period: 1400 }))
-        .child(svg(`${ASSETS}/${badge.glyph}.svg`).size(9).text_color(t.popover)));
+        .when(toast.kind === "blocked", (el) => el.loop("opacity", { from: 0.6, to: 1, period: 1800 }))
+        .child(svg(`${ASSETS}/${badge.glyph}.svg`).size(8).text_color(t.popover)));
   }
 
-  // A plain notification's icon: the caller's own on a tile, else the drawn one for its level.
+  // A plain notification's icon: the caller's own on a tile, else its level's glyph on a
+  // tile tinted with the level's color.
   levelTile(t, toast) {
     if (toast.icon) {
-      return h_flex().flex_none().size(34).rounded(9).bg(t.raised).items_center().justify_center()
-        .child(image(toast.icon).w(19).h(19).flex_none());
+      return h_flex().flex_none().size(TILE).rounded(8).bg(t.raised).border(1).border_color(t.border)
+        .items_center().justify_center().child(image(toast.icon).w(17).h(17).flex_none());
     }
-    return image(`${ASSETS}/icons/${levelOf(toast).icon}.png`).w(34).h(34).flex_none();
+    const { glyph, tone } = levelOf(toast, t);
+    return h_flex().flex_none().size(TILE).rounded(8).bg(alpha(tone, "26", t.raised))
+      .items_center().justify_center().child(svg(`${ASSETS}/glyphs/${glyph}.svg`).size(17).flex_none().text_color(tone));
   }
 
   // The task, then its state and where it runs, then its last words.
@@ -392,7 +409,7 @@ export default class AgentToast extends View {
 
   titleLine(t, toast, title) {
     return h_flex().gap(8).items_center()
-      .child(div().flex_1().min_w(0).truncate().font_semibold().text_size(13).text_color(t.foreground).child(title))
+      .child(div().flex_1().min_w(0).truncate().font_medium().text_size(13).text_color(t.foreground).child(title))
       .child(div()
         .id(`dismiss-${toast.id}`)
         .flex_none()
