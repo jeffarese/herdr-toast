@@ -6,7 +6,7 @@ and keeps the toasts in one stack that waits while you read it.
 
 ![The Herdr window with the notification stack in the bottom right corner and the rest of the window dimmed. The stack holds three toasts, the newest at the bottom, next to the corner. Fix the flaky checkout test: Finished in 4m 12s, shop, with its last words, "The checkout test now waits for the payment form an…", and a thin line under it counting down its time. Rotate the API signing keys: Needs permission, api, with "Bash · ./scripts/rotate-keys.sh --env staging". Write the upgrade guide: Has a question, web, with "Should the guide cover upgrades from 2.2 too?". The two that need you have a red badge on the Claude Code icon and no line. Under them a bar says "1 more", with Clear all. Behind, dimmed: the Sessions sidebar on the left, with the two agents that need you at the top; Claude Code speeding up the checkout page in the middle, under a header with its model, context and limits; pull requests, system stats and running servers on the right; and the status bar, ending in the VPN switch for Acme EU. The sessions are made up.](preview.png)
 
-*Around it: the [Sessions sidebar](https://github.com/jeffarese/herdr-agents-sidebar) on the left, the pane header (local) over Claude Code, [pull requests](https://github.com/jeffarese/herdr-prs), [stats](https://github.com/jeffarese/herdr-stats-mod) and Running (local) on the right, and a VPN switch in the status bar. Every session in it is made up.*
+*Around it: the sessions sidebar on the left, the pane header (local) over Claude Code, [pull requests](https://github.com/jeffarese/herdr-prs), [stats](https://github.com/jeffarese/herdr-stats-mod) and Running (local) on the right, and a VPN switch in the status bar. Every session in it is made up.*
 
 One toast:
 
@@ -135,7 +135,6 @@ background, so pausing and unfolding on hover are covered by the view tests only
 
 The pictures above are one Herdr window with these mods running together:
 
-- [Sessions sidebar](https://github.com/jeffarese/herdr-agents-sidebar): every agent and shell on all your machines in one sidebar, with sub-agents and background work.
 - [Pull requests](https://github.com/jeffarese/herdr-prs): your pull requests and the state of their checks, in a sidebar.
 - [Stats](https://github.com/jeffarese/herdr-stats-mod): CPU, memory, GPU, network and temperatures beside your terminals, and which agent is using them.
 - [Quick switcher](https://github.com/jeffarese/herdr-bar-mod): ⌘K to any agent, tab, pane or space on every machine.
