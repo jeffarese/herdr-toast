@@ -158,13 +158,16 @@ test("a blocked toast says what kind of help is needed, and has no clock", async
   assert.match(text(stackCopy.render()), /Needs permission/);
 });
 
-test("the clock line runs out over the time left, and goes back to full while the pointer is on the stack", async () => {
+test("the clock line runs out over the time left, and goes back to full while the pointer is on the stack", async t => {
+  t.mock.timers.enable({ apis: ["Date"], now: Date.UTC(2026, 11, 26, 12) });
   const h = await shown({ title: "Layout saved", body: "agents-first is now your default layout.", level: "success" });
   h.stack.render(); // drawn at its start
   let line = find(h.stack.render(), `clock-${h.toast.id}-0`);
   assert.equal(line.props.w, 0);
   assert.equal(line.props.transition[1].duration, 6000);
-  h.toast.left = 1200;
+  t.mock.timers.tick(4800);
+  h.stack.tick();
+  assert.equal(h.toast.left, 1200);
   h.w.place.hovered = true;
   h.stack.tick();
   assert.equal(h.toast.left, 6000);
